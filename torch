@@ -1,0 +1,39 @@
+import torch
+
+print("PyTorch:", torch.__version__)
+print("Версия CUDA в сборке PyTorch:", torch.version.cuda)
+print("GPU доступен:", torch.cuda.is_available())
+
+if torch.cuda.is_available():
+    props = torch.cuda.get_device_properties(0)
+    print("Число GPU:", torch.cuda.device_count())
+    print("Видеокарта:", props.name)
+    print(f"Видеопамять: {props.total_memory / 1024**3:.1f} ГБ")
+else:
+    print("GPU не найден, вычисления пойдут на CPU")
+
+device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+print("Устройство для вычислений:", device)
+
+a = torch.randn(3, 3, device=device)
+b = torch.randn(3, 3, device=device)
+c = a @ b
+
+print(c)
+print("Результат находится на устройстве:", c.device)
+
+
+------------
+
+
+PyTorch: 2.9.0+cu126
+Версия CUDA в сборке PyTorch: 12.6
+GPU доступен: True
+Число GPU: 1
+Видеокарта: Tesla T4
+Видеопамять: 14.6 ГБ
+Устройство для вычислений: cuda
+tensor([[-0.8717,  1.0444,  0.2731],
+        [-0.5988,  0.8078,  0.2708],
+        [-1.4230,  1.6022, -0.3184]], device='cuda:0')
+Результат находится на устройстве: cuda:0
