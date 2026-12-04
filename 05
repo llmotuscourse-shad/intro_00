@@ -1,0 +1,72 @@
+import itertools
+import time
+
+import matplotlib.pyplot as plt
+import torch
+
+print("PyTorch:", torch.__version__)
+print("GPU доступен:", torch.cuda.is_available())
+
+device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+print("Устройство для вычислений:", device)
+
+def sync(dev):
+    if dev.type == "cuda":
+        torch.cuda.synchronize()
+
+
+def bench(fn, dev, repeats=3):
+    fn()                           # прогрев
+    sync(dev)
+    best = float("inf")
+    for _ in range(repeats):
+        t0 = time.perf_counter()
+        fn()
+        sync(dev)
+        best = min(best, time.perf_counter() - t0)
+    return best
+
+
+def matmul_time(n, dev):
+    a = torch.randn(n, n, device=dev)
+    b = torch.randn(n, n, device=dev)
+    return bench(lambda: a @ b, dev)
+
+sizes_dev = [128, 512, 1024, 2048, 4096] if device.type == "cuda" else sizes_cpu
+dev_times = {n: matmul_time(n, device) for n in sizes_dev}
+
+for n, t in dev_times.items():
+    print(f"{device.type}, матрица {n}×{n}: {t * 1000:.2f} мс")
+
+if device.type == "cuda":
+    host = torch.randn(2048, 2048)
+    transfer = bench(lambda: host.to(device), device)
+    print(f"перенос 2048×2048 на {device.type}: {transfer * 1000:.2f} мс")
+
+fig, ax = plt.subplots(figsize=(7, 4))
+ax.loglog(list(cpu_times), list(cpu_times.values()), "o-", label="CPU")
+if device.type == "cuda":
+    ax.loglog(list(dev_times), list(dev_times.values()), "s-", label=device.type.upper())
+ax.set_xlabel("размер матрицы n (n × n)")
+ax.set_ylabel("время умножения, с")
+ax.grid(alpha=0.3, which="both")
+ax.legend()
+plt.tight_layout()
+plt.show()    
+
+
+====
+
+
+PyTorch: 2.14.1+cu130
+GPU доступен: True
+Устройство для вычислений: cuda
+cuda, матрица 128×128: 0.06 мс
+cuda, матрица 512×512: 0.18 мс
+cuda, матрица 1024×1024: 0.90 мс
+cuda, матрица 2048×2048: 6.06 мс
+cuda, матрица 4096×4096: 47.66 мс
+перенос 2048×2048 на cuda: 3.40 мс
+
+
+
